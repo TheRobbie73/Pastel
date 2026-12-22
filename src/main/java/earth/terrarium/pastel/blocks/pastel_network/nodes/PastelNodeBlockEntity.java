@@ -27,6 +27,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.NonNullList;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -46,6 +47,7 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -58,7 +60,9 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
@@ -95,7 +99,7 @@ public class PastelNodeBlockEntity extends BlockEntity
 
     protected PastelNetwork.NodePriority priority = PastelNetwork.NodePriority.GENERIC;
 
-    protected long itemCountUnderway = 0;
+    protected Map<Item, Long> itemCountUnderway = new HashMap<>();
 
     // upgrade impl stuff
     protected boolean lit, triggerTransfer, triggered, waiting, lamp, sensor, updated;
@@ -460,7 +464,22 @@ public class PastelNodeBlockEntity extends BlockEntity
         this.waiting = nbt.contains("Waiting") && nbt.getBoolean("Waiting");
         this.creationStamp = nbt.contains("creationStamp") ? nbt.getLong("creationStamp") : 0;
         this.lastTransferTick = nbt.contains("LastTransferTick", Tag.TAG_LONG) ? nbt.getLong("LastTransferTick") : 0;
-        this.itemCountUnderway = nbt.contains("ItemCountUnderway", Tag.TAG_LONG) ? nbt.getLong("ItemCountUnderway") : 0;
+
+        this.itemCountUnderway = new HashMap<>();
+        if (nbt.contains("ItemCountUnderway", Tag.TAG_COMPOUND)) {
+            var underwayNbt = nbt.getCompound("ItemCountUnderway");
+            for (
+                var itemString : underwayNbt.getAllKeys()
+            ) {
+                var itemId = ResourceLocation.tryParse(itemString);
+                if (itemId == null) continue;
+                if (!BuiltInRegistries.ITEM.containsKey(itemId)) continue;
+                var item = BuiltInRegistries.ITEM.get(itemId);
+                var count = underwayNbt.getLong(itemString);
+                this.itemCountUnderway.put(item, count);
+            }
+        }
+
         this.outerRing = nbt.contains("OuterRing")
             ? Optional
                 .ofNullable(
@@ -500,7 +519,16 @@ public class PastelNodeBlockEntity extends BlockEntity
         nbt.putBoolean("Triggered", this.triggered);
         nbt.putBoolean("Waiting", this.waiting);
         nbt.putLong("LastTransferTick", this.lastTransferTick);
-        nbt.putLong("ItemCountUnderway", this.itemCountUnderway);
+
+        var underwayNbt = new CompoundTag();
+        for (
+            var entry : this.itemCountUnderway.entrySet()
+        ) {
+            if (entry.getValue() <= 0) continue;
+            underwayNbt.putLong(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), entry.getValue());
+        }
+        if (!underwayNbt.isEmpty()) nbt.put("ItemCountUnderway", underwayNbt);
+
         if (this
             .getNodeType()
             .usesFilters()) {
@@ -568,13 +596,18 @@ public class PastelNodeBlockEntity extends BlockEntity
         }
     }
 
-    public long getItemCountUnderway() {
-        return this.itemCountUnderway;
+    public long getItemCountUnderway(Item item) {
+        if (!this.itemCountUnderway.containsKey(item)) return 0;
+        return this.itemCountUnderway.get(item);
     }
 
-    public void addItemCountUnderway(long count) {
-        this.itemCountUnderway += count;
-        this.itemCountUnderway = Math.max(0, this.itemCountUnderway);
+    public void addItemCountUnderway(Item item, long count) {
+        var result = this.itemCountUnderway.getOrDefault(item, 0L) + count;
+        if (result <= 0) {
+            this.itemCountUnderway.remove(item);
+        } else {
+            this.itemCountUnderway.put(item, result);
+        }
         this.setChanged();
     }
 

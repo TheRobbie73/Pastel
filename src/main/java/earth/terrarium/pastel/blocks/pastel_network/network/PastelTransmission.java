@@ -138,7 +138,7 @@ public class PastelTransmission implements SchedulerMap.Callback {
                         false
                     )
                     .getCount();
-                destinationNode.addItemCountUnderway(-amount);
+                destinationNode.addItemCountUnderway(stack.getItem(), -amount);
             }
         }
         if (inserted != amount) {

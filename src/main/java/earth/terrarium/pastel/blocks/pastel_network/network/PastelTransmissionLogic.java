@@ -149,28 +149,6 @@ public class PastelTransmissionLogic {
         IItemHandler destinationStorage,
         TransferMode transferMode
     ) {
-        long totalAvailableStorage = -destinationNode.getItemCountUnderway();
-        for (
-            int d = 0;
-            d < destinationStorage.getSlots();
-            d++
-        ) {
-            var stack = destinationStorage.getStackInSlot(d);
-
-            if (stack.isEmpty()) {
-                totalAvailableStorage += destinationStorage.getSlotLimit(d);
-            } else {
-                // this looks fucked. basically we "weight" each item the same as a bundle does - a 64-stacking item
-                // counts for 1, a 16-stacking item counts fot 4, a 1-stacking item counts for 64 then factor in the
-                // actual number of 64-stacks a single slot can normally hold
-                totalAvailableStorage += (long) destinationStorage.getSlotLimit(d) * stack
-                    .getMaxStackSize() / 64 - stack.getCount();
-            }
-        }
-
-        if (totalAvailableStorage <= 0) // Fail if there isn't enough space
-            return false;
-
         Predicate<ItemStack> filter = sourceNode.getTransferFilterTo(destinationNode);
         var proposals = new HashMap<ItemEntry, Long>();
         for (
@@ -193,16 +171,14 @@ public class PastelTransmissionLogic {
         for (
             ItemEntry proposal : proposals.keySet()
         ) {
-            var proposedAmount = Math
-                .min(
-                    Math.min(proposals.get(proposal), sourceNode.getMaxTransferredAmount()),
-                    totalAvailableStorage
-                );
+            var proposedItem = proposal.stack().getItem();
+            var proposedAmount = Math.min(proposals.get(proposal), sourceNode.getMaxTransferredAmount());
 
             if (proposedAmount == 0)
                 continue;
 
-            var proposedStack = proposal.stack.copyWithCount((int) proposedAmount);
+            var underwayCount = destinationNode.getItemCountUnderway(proposedItem);
+            var proposedStack = proposal.stack.copyWithCount((int) (proposedAmount + underwayCount));
             var simulatedAmount = proposedAmount - ItemHandlerHelper
                 .insertItemStacked(
                     destinationStorage,
@@ -216,7 +192,7 @@ public class PastelTransmissionLogic {
                     InventoryHelper.getStackCountInInventory(sourceStorage, proposedStack)
                 );
 
-            if (simulatedAmount == 0) //If this is 0 then we failed to move anything in simulation
+            if (simulatedAmount <= 0) //If this is 0 then we failed to move anything in simulation
                 continue;
 
             var trans = createTransmissionOnValidPath(
@@ -258,7 +234,7 @@ public class PastelTransmissionLogic {
                     sourceNode.markTransferred();
                 }
 
-                destinationNode.addItemCountUnderway(simulatedAmount);
+                destinationNode.addItemCountUnderway(proposedItem, simulatedAmount);
                 return true;
             }
         }
