@@ -99,7 +99,7 @@ public class PastelNodeBlockEntity extends BlockEntity
 
     protected PastelNetwork.NodePriority priority = PastelNetwork.NodePriority.GENERIC;
 
-    protected Map<Item, Long> itemCountsUnderway = new HashMap<>();
+    protected Map<Item, Long> itemCountUnderway = new HashMap<>();
 
     // upgrade impl stuff
     protected boolean lit, triggerTransfer, triggered, waiting, lamp, sensor, updated;
@@ -465,9 +465,9 @@ public class PastelNodeBlockEntity extends BlockEntity
         this.creationStamp = nbt.contains("creationStamp") ? nbt.getLong("creationStamp") : 0;
         this.lastTransferTick = nbt.contains("LastTransferTick", Tag.TAG_LONG) ? nbt.getLong("LastTransferTick") : 0;
 
-        this.itemCountsUnderway = new HashMap<>();
-        if (nbt.contains("ItemCountsUnderway", Tag.TAG_COMPOUND)) {
-            var underwayNbt = nbt.getCompound("ItemCountsUnderway");
+        this.itemCountUnderway = new HashMap<>();
+        if (nbt.contains("ItemCountUnderway", Tag.TAG_COMPOUND)) {
+            var underwayNbt = nbt.getCompound("ItemCountUnderway");
             for (
                 var itemString : underwayNbt.getAllKeys()
             ) {
@@ -476,7 +476,7 @@ public class PastelNodeBlockEntity extends BlockEntity
                 if (!BuiltInRegistries.ITEM.containsKey(itemId)) continue;
                 var item = BuiltInRegistries.ITEM.get(itemId);
                 var count = underwayNbt.getLong(itemString);
-                this.itemCountsUnderway.put(item, count);
+                this.itemCountUnderway.put(item, count);
             }
         }
 
@@ -522,12 +522,12 @@ public class PastelNodeBlockEntity extends BlockEntity
 
         var underwayNbt = new CompoundTag();
         for (
-            var entry : this.itemCountsUnderway.entrySet()
+            var entry : this.itemCountUnderway.entrySet()
         ) {
             if (entry.getValue() <= 0) continue;
             underwayNbt.putLong(BuiltInRegistries.ITEM.getKey(entry.getKey()).toString(), entry.getValue());
         }
-        if (!underwayNbt.isEmpty()) nbt.put("ItemCountsUnderway", underwayNbt);
+        if (!underwayNbt.isEmpty()) nbt.put("ItemCountUnderway", underwayNbt);
 
         if (this
             .getNodeType()
@@ -597,16 +597,16 @@ public class PastelNodeBlockEntity extends BlockEntity
     }
 
     public long getItemCountUnderway(Item item) {
-        if (!this.itemCountsUnderway.containsKey(item)) return 0;
-        return this.itemCountsUnderway.get(item);
+        if (!this.itemCountUnderway.containsKey(item)) return 0;
+        return this.itemCountUnderway.get(item);
     }
 
     public void addItemCountUnderway(Item item, long count) {
-        var result = this.itemCountsUnderway.getOrDefault(item, 0L) + count;
+        var result = this.itemCountUnderway.getOrDefault(item, 0L) + count;
         if (result <= 0) {
-            this.itemCountsUnderway.remove(item);
+            this.itemCountUnderway.remove(item);
         } else {
-            this.itemCountsUnderway.put(item, result);
+            this.itemCountUnderway.put(item, result);
         }
         this.setChanged();
     }
