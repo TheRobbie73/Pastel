@@ -47,6 +47,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
@@ -81,6 +82,7 @@ import net.neoforged.neoforge.client.event.RenderTooltipEvent;
 import net.neoforged.neoforge.client.event.ViewportEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.AddPackFindersEvent;
+import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import org.jetbrains.annotations.NotNull;
 import oshi.util.tuples.Triplet;
@@ -116,6 +118,9 @@ public class PastelClientEvents {
         NeoForge.EVENT_BUS.addListener(PastelClientEvents::onEntityTick);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PastelClientEvents::modifyFog);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, PastelClientEvents::modifyFogColor);
+        NeoForge.EVENT_BUS.addListener(PastelClientEvents::handlePickBlock);
+        NeoForge.EVENT_BUS.addListener(PastelClientEvents::handlePickBlockAgain);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PastelClientEvents::hideDikeAttribute);
 
         // registerCustomItemRenderer(PastelBlocks.BOTTOMLESS_BUNDLE.get().asItem(), BottomlessBundleItem
         // .Renderer::new); TODO unholy
@@ -544,4 +549,9 @@ public class PastelClientEvents {
         return false;
     }
 
+    // there has to be a better way of doing this :(
+    private static void hideDikeAttribute(ItemTooltipEvent event) {
+        var tooltips = event.getToolTip();
+        tooltips.removeIf(component -> component == PastelEntityAttributes.DISCARDED_COMPONENT);
+    }
 }
