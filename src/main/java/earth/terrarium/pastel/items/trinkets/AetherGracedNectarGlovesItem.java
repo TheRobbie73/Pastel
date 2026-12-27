@@ -24,18 +24,15 @@ import top.theillusivec4.curios.api.SlotContext;
 
 import java.util.List;
 
-public class AetherGracedNectarGlovesItem extends AzureDikeTrinketItem implements SlotBackgroundEffect {
+public class AetherGracedNectarGlovesItem extends PastelTrinketItem implements SlotBackgroundEffect {
 
     public static final int HARMFUL_EFFECT_COST = 5;
     public static ResourceLocation MENTAL_PRESENCE_ATTRIBUTE_ID = PastelCommon.locate("nectar_gloves_sleep");
+    public static ResourceLocation AZURE_DIKE_MAX_ATTRIBUTE_ID = PastelCommon.locate("nectar_gloves_azure_dike_max");
+    public static final float AZURE_DIKE_MAX = 10F;
 
     public AetherGracedNectarGlovesItem(Properties settings, ResourceLocation unlockIdentifier) {
         super(settings, unlockIdentifier);
-    }
-
-    @Override
-    public int maxAzureDike(ItemStack stack) {
-        return 10;
     }
 
     @Override
@@ -49,26 +46,38 @@ public class AetherGracedNectarGlovesItem extends AzureDikeTrinketItem implement
     public Multimap<Holder<Attribute>, AttributeModifier> getAttributeModifiers(
         SlotContext slotContext, ResourceLocation id, ItemStack stack) {
         Multimap<Holder<Attribute>, AttributeModifier> modifiers = super.getAttributeModifiers(slotContext, id, stack);
-        modifiers.put(
-            PastelEntityAttributes.MENTAL_PRESENCE,
-            new AttributeModifier(MENTAL_PRESENCE_ATTRIBUTE_ID, -1F, AttributeModifier.Operation.ADD_VALUE)
-        );
+        modifiers
+            .put(
+                PastelEntityAttributes.MENTAL_PRESENCE,
+                new AttributeModifier(MENTAL_PRESENCE_ATTRIBUTE_ID, -1F, AttributeModifier.Operation.ADD_VALUE)
+            );
+        modifiers
+            .put(
+                PastelEntityAttributes.AZURE_DIKE_MAX,
+                new AttributeModifier(AZURE_DIKE_MAX_ATTRIBUTE_ID, AZURE_DIKE_MAX, AttributeModifier.Operation.ADD_VALUE)
+            );
         return modifiers;
     }
 
+    @Override
+    public List<Component> getAttributesTooltip(List<Component> tooltips, TooltipContext context, ItemStack stack) {
+        var result =  super.getAttributesTooltip(tooltips, context, stack);
+        result.add(Component.translatable("item.pastel.azure_dike_provider.tooltip", AZURE_DIKE_MAX));
+        return result;
+    }
+
     public static boolean testEffectFor(LivingEntity entity, Holder<MobEffect> effect) {
-        if (effect.value()
-                  .isBeneficial())
+        if (effect
+            .value()
+            .isBeneficial())
             return false;
 
         if (effect.is(PastelMobEffectTags.BYPASSES_NECTAR_GLOVES))
             return false;
 
-        return hasEquipped(entity, PastelItems.AETHER_GRACED_NECTAR_GLOVES.get()) && (effect.value()
-                                                                                            .getCategory() ==
-                                                                                      MobEffectCategory.HARMFUL ||
-                                                                                      effect ==
-                                                                                      PastelMobEffects.FRENZY);
+        return hasEquipped(entity, PastelItems.AETHER_GRACED_NECTAR_GLOVES.get()) && (effect
+            .value()
+            .getCategory() == MobEffectCategory.HARMFUL || effect == PastelMobEffects.FRENZY);
     }
 
     public static boolean tryBlockEffect(LivingEntity entity, int cost) {
