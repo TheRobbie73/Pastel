@@ -4,6 +4,7 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import earth.terrarium.pastel.attachments.data.AttachmentUtil;
 import earth.terrarium.pastel.progression.PastelCriteria;
+import earth.terrarium.pastel.registries.PastelEntityAttributes;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -19,45 +20,28 @@ import java.util.Optional;
 // TODO: The azure dike impl is dogshit. Rewrite ASAP.
 public class AzureDikeData implements DikeShieldData {
 
-    public static final Codec<AzureDikeData> CODEC = RecordCodecBuilder.create(i -> i.group(
-                                                                                         Codec.FLOAT.fieldOf("maxProt")
-                                                                                                    .forGetter(AzureDikeData::getMaxProtection),
-                                                                                         Codec.FLOAT.fieldOf(
-                                                                                             "currentProt")
-                                                                                                    .forGetter(AzureDikeData::getCurrentProtection),
-                                                                                         Codec.INT.fieldOf(
-                                                                                             "rechargeTicks")
-                                                                                                  .forGetter(AzureDikeData::getTicksPerPointOfRecharge),
-                                                                                         Codec.INT.fieldOf(
-                                                                                             "rechargeDelayPostHit")
-                                                                                                  .forGetter(AzureDikeData::getRechargeDelayTicksAfterGettingHit),
-                                                                                         Codec.INT.fieldOf(
-                                                                                             "rechargeDelay")
-                                                                                                  .forGetter(AzureDikeData::getCurrentRechargeDelay)
-                                                                                     )
-                                                                                     .apply(i, AzureDikeData::new));
+    public static final Codec<AzureDikeData> CODEC = RecordCodecBuilder
+        .create(
+            i -> i
+                .group(
+                    Codec.FLOAT
+                        .fieldOf(
+                            "currentProt"
+                        )
+                        .forGetter(AzureDikeData::getCurrentProtection),
+                    Codec.INT
+                        .fieldOf(
+                            "rechargeDelay"
+                        )
+                        .forGetter(AzureDikeData::getCurrentRechargeDelay)
+                )
+                .apply(i, AzureDikeData::new)
+        );
 
-    public static final IAttachmentCopyHandler<AzureDikeData> CLONER = (dike, holder, provider) -> {
-        var newDike = new AzureDikeData();
-        newDike.maxProt = dike.maxProt;
-        newDike.rechargeTicks = dike.rechargeTicks;
-        newDike.rechargeDelayPostTick = dike.rechargeDelayPostTick;
-        return newDike;
-    };
-
-    public static final AttachmentType<AzureDikeData> ATTACHMENT =
-        AttachmentType.builder(AzureDikeData::new)
-                      .serialize(CODEC)
-                      .copyOnDeath()
-                      .copyHandler(CLONER)
-                      .build();
-
-    public final static int BASE_RECHARGE_DELAY_TICKS = 40;
-    public final static int BASE_RECHARGE_DELAY_TICKS_AFTER_DAMAGE = 200;
-
-    private float maxProt = 0;
-    private int rechargeTicks = 0;
-    private int rechargeDelayPostTick = 0;
+    public static final AttachmentType<AzureDikeData> ATTACHMENT = AttachmentType
+        .builder(AzureDikeData::new)
+        .serialize(CODEC)
+        .build();
 
     private float currentProt = 0;
     private int rechargeDelay = 0;
@@ -66,10 +50,9 @@ public class AzureDikeData implements DikeShieldData {
     }
 
     public AzureDikeData(
-        float maxProt, float currentProt, int rechargeTicks, int rechargeDelayPostTick, int rechargeDelay) {
-        this.maxProt = maxProt;
-        this.rechargeTicks = rechargeTicks;
-        this.rechargeDelayPostTick = rechargeDelayPostTick;
+        float currentProt,
+        int rechargeDelay
+    ) {
         this.currentProt = currentProt;
         this.rechargeDelay = rechargeDelay;
     }
@@ -80,13 +63,18 @@ public class AzureDikeData implements DikeShieldData {
     }
 
     @Override
-    public float getMaxProtection() {
-        return this.maxProt;
+    public float getMaxProtection(LivingEntity provider) {
+        if (!provider.getAttributes().hasAttribute(PastelEntityAttributes.AZURE_DIKE_MAX))
+            return (float) PastelEntityAttributes.DEFAULT_AZURE_DIKE_MAX;
+        return (float) provider.getAttributeValue(PastelEntityAttributes.AZURE_DIKE_MAX);
     }
 
     @Override
-    public int getTicksPerPointOfRecharge() {
-        return this.rechargeTicks;
+    public int getTicksPerPointOfRecharge(LivingEntity provider) {
+        if (!provider.getAttributes().hasAttribute(PastelEntityAttributes.AZURE_DIKE_MAX))
+            return (int) (1 / PastelEntityAttributes.DEFAULT_AZURE_DIKE_RECHARGE);
+        var rate = provider.getAttributeValue(PastelEntityAttributes.AZURE_DIKE_RECHARGE);
+        return (int) Math.max(1, 1 / rate);
     }
 
     @Override
@@ -95,16 +83,19 @@ public class AzureDikeData implements DikeShieldData {
     }
 
     @Override
-    public int getRechargeDelayTicksAfterGettingHit() {
-        return this.rechargeDelayPostTick;
+    public int getRechargeDelayTicksAfterGettingHit(LivingEntity provider) {
+        if (!provider.getAttributes().hasAttribute(PastelEntityAttributes.AZURE_DIKE_MAX))
+            return (int) (1 / PastelEntityAttributes.DEFAULT_AZURE_DIKE_RECOVERY);
+        var rate = provider.getAttributeValue(PastelEntityAttributes.AZURE_DIKE_RECOVERY);
+        return (int) Math.max(1, 1 / rate);
     }
 
     @Override
-    public float absorbDamage(float incomingDamage) {
+    public float absorbDamage(LivingEntity provider, float incomingDamage) {
         if (incomingDamage == 0)
             return 0;
 
-        this.rechargeDelay = this.rechargeDelayPostTick;
+        this.rechargeDelay = this.getRechargeDelayTicksAfterGettingHit(provider);
         if (this.currentProt > 0) {
             float absorbedDamage = Math.min(currentProt, incomingDamage);
             this.currentProt -= absorbedDamage;
@@ -115,32 +106,20 @@ public class AzureDikeData implements DikeShieldData {
         }
     }
 
-    @Override
-    public void set(
-        float maxProtection, int rechargeDelayDefault, int fasterRechargeAfterDamageTicks, boolean resetCharge) {
-        this.maxProt = maxProtection;
-        this.rechargeTicks = rechargeDelayDefault;
-        this.rechargeDelayPostTick = fasterRechargeAfterDamageTicks;
-        this.rechargeDelay = this.rechargeTicks;
-        if (resetCharge) {
-            this.currentProt = 0;
-        } else {
-            this.currentProt = Math.min(this.currentProt, this.maxProt);
-        }
-    }
-
     public void serverTick(LivingEntity provider) {
+        float maxProt = this.getMaxProtection(provider);
         if (this.rechargeDelay > 0) {
             this.rechargeDelay--;
 
-        } else if (this.currentProt < this.maxProt) {
+        } else if (this.currentProt < maxProt) {
+            int rechargeTicks = this.getTicksPerPointOfRecharge(provider);
             currentProt = Math.min(maxProt, currentProt + 1);
-            this.rechargeDelay = this.rechargeTicks;
+            this.rechargeDelay = rechargeTicks;
 
             sync(provider);
             if (provider instanceof ServerPlayer serverPlayerEntity) {
                 PastelCriteria.AZURE_DIKE_CHARGE.trigger(
-                    serverPlayerEntity, this.currentProt, this.rechargeTicks, 1);
+                    serverPlayerEntity, this.currentProt, rechargeTicks, 1);
             }
         }
     }
@@ -150,38 +129,48 @@ public class AzureDikeData implements DikeShieldData {
     }
 
     public record Payload(
-        int entityId, float maxProt, float currentProt, int rechargeTicks, int rechargeDelayPostTick, int rechargeDelay
+        int entityId,
+        float currentProt,
+        int rechargeDelay
     ) implements CustomPacketPayload {
 
         public Payload(int entityId, AzureDikeData attachment) {
             this(
-                entityId, attachment.maxProt, attachment.currentProt, attachment.rechargeTicks,
-                attachment.rechargeDelayPostTick, attachment.rechargeDelay
+                entityId,
+                attachment.currentProt,
+                attachment.rechargeDelay
             );
         }
 
-        public static final StreamCodec<FriendlyByteBuf, Payload> CODEC = StreamCodec.composite(
-            ByteBufCodecs.INT, Payload::entityId,
-            ByteBufCodecs.FLOAT, Payload::maxProt,
-            ByteBufCodecs.FLOAT, Payload::currentProt,
-            ByteBufCodecs.INT, Payload::rechargeTicks,
-            ByteBufCodecs.INT, Payload::rechargeDelayPostTick,
-            ByteBufCodecs.INT, Payload::rechargeDelay,
-            Payload::new
-        );
+        public static final StreamCodec<FriendlyByteBuf, Payload> CODEC = StreamCodec
+            .composite(
+                ByteBufCodecs.INT,
+                Payload::entityId,
+                ByteBufCodecs.FLOAT,
+                Payload::currentProt,
+                ByteBufCodecs.INT,
+                Payload::rechargeDelay,
+                Payload::new
+            );
 
         public static final CustomPacketPayload.Type<Payload> TYPE = AttachmentUtil.create("dike");
 
         public static void execute(Payload payload, IPayloadContext context) {
-            var level = context.player()
-                               .level();
-            Optional.ofNullable(level.getEntity(payload.entityId))
-                    .ifPresent(e -> e.setData(
-                        ATTACHMENT, new AzureDikeData(
-                            payload.maxProt, payload.currentProt, payload.rechargeTicks,
-                            payload.rechargeDelayPostTick(), payload.rechargeDelay
+            var level = context
+                .player()
+                .level();
+            Optional
+                .ofNullable(level.getEntity(payload.entityId))
+                .ifPresent(
+                    e -> e
+                        .setData(
+                            ATTACHMENT,
+                            new AzureDikeData(
+                                payload.currentProt,
+                                payload.rechargeDelay
+                            )
                         )
-                    ));
+                );
         }
 
         @Override

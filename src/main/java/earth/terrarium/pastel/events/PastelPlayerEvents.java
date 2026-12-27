@@ -25,7 +25,12 @@ import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingSwapItemsEvent;
-import net.neoforged.neoforge.event.entity.player.*;
+import net.neoforged.neoforge.event.entity.player.CanContinueSleepingEvent;
+import net.neoforged.neoforge.event.entity.player.CanPlayerSleepEvent;
+import net.neoforged.neoforge.event.entity.player.CriticalHitEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerWakeUpEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerXpEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 public class PastelPlayerEvents {
@@ -35,7 +40,6 @@ public class PastelPlayerEvents {
         NeoForge.EVENT_BUS.addListener(PastelPlayerEvents::playerWakeUp);
         NeoForge.EVENT_BUS.addListener(PastelPlayerEvents::playerSleepEnd);
         NeoForge.EVENT_BUS.addListener(PastelPlayerEvents::playerTick);
-        NeoForge.EVENT_BUS.addListener(PastelPlayerEvents::clonePlayer);
         NeoForge.EVENT_BUS.addListener(PastelPlayerEvents::handleSplitMerge);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PastelPlayerEvents::forceCritical);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PastelPlayerEvents::applyImprovedCritical);
@@ -242,20 +246,5 @@ public class PastelPlayerEvents {
             player.setHealth(player.getMaxHealth());
             WhispyCircletItem.removeNegativeStatusEffects(player);
         }
-    }
-
-    private static void clonePlayer(PlayerEvent.Clone event) {
-        var original = event.getOriginal();
-        AzureDikeData newDike;
-
-        if (event.isWasDeath()) {
-            newDike = AzureDikeData.CLONER.copy(
-                AzureDikeProvider.getAzureDikeComponent(original), original, original.registryAccess());
-        } else {
-            newDike = AzureDikeProvider.getAzureDikeComponent(original);
-        }
-
-        event.getEntity()
-             .setData(AzureDikeData.ATTACHMENT, newDike);
     }
 }

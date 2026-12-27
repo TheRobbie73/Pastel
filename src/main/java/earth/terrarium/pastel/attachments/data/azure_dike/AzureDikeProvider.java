@@ -42,8 +42,9 @@ public class AzureDikeProvider {
     }
 
     public static float getMaxAzureDikeCharges(LivingEntity provider) {
-        return provider.getData(AzureDikeData.ATTACHMENT)
-                       .getMaxProtection();
+        return provider
+            .getData(AzureDikeData.ATTACHMENT)
+            .getMaxProtection(provider);
     }
 
     public static AzureDikeData getAzureDikeComponent(LivingEntity provider) {
