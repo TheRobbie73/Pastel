@@ -25,10 +25,7 @@ import earth.terrarium.pastel.items.magic_items.ExchangeStaffItem;
 import earth.terrarium.pastel.items.trinkets.InkDrainTrinketItem;
 import earth.terrarium.pastel.mixin.client.accessors.WorldRendererAccessor;
 import earth.terrarium.pastel.particle.render.ExtendedParticleManager;
-import earth.terrarium.pastel.registries.PastelBlocks;
-import earth.terrarium.pastel.registries.PastelItemTags;
-import earth.terrarium.pastel.registries.PastelItems;
-import earth.terrarium.pastel.registries.PastelLevels;
+import earth.terrarium.pastel.registries.*;
 import earth.terrarium.pastel.registries.client.PastelColorProviders;
 import earth.terrarium.pastel.registries.client.PastelShaders;
 import earth.terrarium.pastel.render.HudRenderers;
@@ -118,8 +115,6 @@ public class PastelClientEvents {
         NeoForge.EVENT_BUS.addListener(PastelClientEvents::onEntityTick);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGH, PastelClientEvents::modifyFog);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOW, PastelClientEvents::modifyFogColor);
-        NeoForge.EVENT_BUS.addListener(PastelClientEvents::handlePickBlock);
-        NeoForge.EVENT_BUS.addListener(PastelClientEvents::handlePickBlockAgain);
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PastelClientEvents::hideDikeAttribute);
 
         // registerCustomItemRenderer(PastelBlocks.BOTTOMLESS_BUNDLE.get().asItem(), BottomlessBundleItem

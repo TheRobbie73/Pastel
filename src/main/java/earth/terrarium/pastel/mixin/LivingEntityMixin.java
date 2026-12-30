@@ -99,12 +99,6 @@ public abstract class LivingEntityMixin {
     @Shadow
     protected Stack<DamageContainer> damageContainers;
 
-    @Inject(method = "createLivingAttributes", require = 1, allow = 1, at = @At("RETURN"))
-    private static void addAttributes(final CallbackInfoReturnable<AttributeSupplier.Builder> cir) {
-        cir.getReturnValue()
-           .add(PastelEntityAttributes.MENTAL_PRESENCE);
-    }
-
     @ModifyArg(method = "dropExperience", at = @At(value = "INVOKE",
                                                    target = "Lnet/minecraft/world/entity/ExperienceOrb;award" +
                                                             "(Lnet/minecraft/server/level/ServerLevel;" +

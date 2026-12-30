@@ -18,14 +18,14 @@ public class AzureDikeProvider {
      */
     public static float absorbDamage(LivingEntity provider, float incomingDamage) {
         var azureDike = provider.getData(AzureDikeData.ATTACHMENT);
-        var passedDamage = azureDike.absorbDamage(incomingDamage);
+        var passedDamage = azureDike.absorbDamage(provider, incomingDamage);
 
         if (incomingDamage - passedDamage > 0.0001F) {
             AttachmentUtil.syncToTracking(
                 new AzureDikeData.Payload(provider.getId(), azureDike), provider.level(), provider.blockPosition());
             if (provider instanceof ServerPlayer player)
                 PastelCriteria.AZURE_DIKE_CHARGE.trigger(
-                    player, azureDike.getCurrentProtection(), azureDike.getTicksPerPointOfRecharge(),
+                    player, azureDike.getCurrentProtection(), azureDike.getTicksPerPointOfRecharge(provider),
                     -(incomingDamage - passedDamage)
                 );
         }
